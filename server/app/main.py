@@ -7,6 +7,8 @@ from app.api.v1 import auth
 from app.core.config import settings
 from app.core.exceptions import register_exception_handlers
 from app.db.pool import close_db_pool, init_db_pool
+from app.api.v1 import categories
+app.include_router(categories.router)
 
 
 @asynccontextmanager
