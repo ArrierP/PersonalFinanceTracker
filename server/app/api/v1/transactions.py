@@ -14,7 +14,7 @@ from app.api.deps import get_current_user, get_db
 from app.repositories import transaction_repo
 from app.services import ingestion_service
 
-
+router = APIRouter()
 @router.post("/import-file")
 async def import_transactions_file(
     file: UploadFile = File(...),
@@ -50,7 +50,7 @@ def export_transactions_file(
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 
-router = APIRouter()
+
 
 # Tự động lấy và trả kết nối DB từ Pool của Thành viên 1
 def get_db_connection():
