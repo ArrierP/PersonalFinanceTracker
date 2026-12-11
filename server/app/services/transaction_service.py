@@ -1,7 +1,8 @@
-from typing import Optional, List
+from typing import Optional
 from datetime import date
-from fastapi import HTTPException, status
-from app.schemas.transaction_schema import TransactionCreate, TransactionUpdate
+from fastapi import HTTPException
+from app.repositories import category_repo
+from app.schemas.transaction_schema import TransactionCreate
 from app.repositories.transaction_repo import TransactionRepository
 
 class TransactionService:
@@ -9,6 +10,16 @@ class TransactionService:
         self.repo = repo
 
     def create(self, user_id: int, data: TransactionCreate):
+        category = category_repo.get_category_by_id(self.repo.conn, data.category_id)
+        if not category:
+            raise HTTPException(status_code=404, detail="Không tìm thấy danh mục")
+        if category["user_id"] is not None and category["user_id"] != user_id:
+            raise HTTPException(status_code=403, detail="Bạn không có quyền dùng danh mục này")
+        if category["type"] != data.transaction_type.value.upper():
+            raise HTTPException(
+                status_code=400,
+                detail="Loại giao dịch không khớp với loại danh mục",
+            )
         return self.repo.create_transaction(user_id, data)
 
     def get_by_id(self, user_id: int, transaction_id: int):

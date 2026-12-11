@@ -1,8 +1,11 @@
+import logging
 from typing import Any, Dict, Optional
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 import pymysql
+
+logger = logging.getLogger(__name__)
 
 
 class AppException(Exception):
@@ -90,7 +93,7 @@ def register_exception_handlers(app: FastAPI) -> None:
                 content={
                     "status": "error",
                     "message": "Dữ liệu bị trùng lặp (vi phạm ràng buộc duy nhất)",
-                    "detail": str(exc.args[1]) if len(exc.args) > 1 else None,
+                    "detail": None,
                 },
             )
         if err_code == 1452:
@@ -99,7 +102,7 @@ def register_exception_handlers(app: FastAPI) -> None:
                 content={
                     "status": "error",
                     "message": "Dữ liệu tham chiếu (khóa ngoại) không tồn tại",
-                    "detail": str(exc.args[1]) if len(exc.args) > 1 else None,
+                    "detail": None,
                 },
             )
         return JSONResponse(
@@ -107,17 +110,23 @@ def register_exception_handlers(app: FastAPI) -> None:
             content={
                 "status": "error",
                 "message": "Lỗi ràng buộc dữ liệu trong Database",
-                "detail": str(exc),
+                "detail": None,
             },
         )
 
     @app.exception_handler(Exception)
     async def general_exception_handler(request: Request, exc: Exception):
+        logger.error(
+            "Unhandled exception while handling %s %s",
+            request.method,
+            request.url.path,
+            exc_info=(type(exc), exc, exc.__traceback__),
+        )
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             content={
                 "status": "error",
                 "message": "Lỗi hệ thống nội bộ (Internal Server Error)",
-                "detail": str(exc),  # Nên ẩn khi deploy production nếu cần
+                "detail": None,
             },
         )

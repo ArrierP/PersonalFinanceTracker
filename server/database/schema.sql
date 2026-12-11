@@ -18,12 +18,13 @@ alter table users auto_increment = 2000;
 create table if not exists categories (
     id int auto_increment PRIMARY key,
     user_id int NULL,
+    user_id_key int GENERATED ALWAYS AS (COALESCE(user_id, 0)) STORED,
     name VARCHAR(100) not NULL,
     type Enum('INCOME', 'EXPENSE') not NULL,
     icon VARCHAR(100) null,
     created_at TIMESTAMP DEFAULT current_timestamp,
     FOREIGN KEY (user_id) REFERENCES users(id) on delete CASCADE,
-    UNIQUE KEY uq_cate_user_name_type (user_id, name, type)
+    UNIQUE KEY uq_cate_user_name_type (user_id_key, name, type)
 );
 
 create Table if not exists transactions (
@@ -48,6 +49,7 @@ CREATE Table if not exists budgets (
     id int auto_increment PRIMARY KEY,
     user_id int not NULL,
     category_id int NULL,
+    category_id_key int GENERATED ALWAYS AS (COALESCE(category_id, 0)) STORED,
     amount_limit DECIMAL(15, 2) not NULL,
     month int not null,
     year int not null,
@@ -55,7 +57,7 @@ CREATE Table if not exists budgets (
     updated_at TIMESTAMP DEFAULT current_timestamp on update current_timestamp,
     FOREIGN KEY (user_id) REFERENCES users(id) on delete CASCADE,
     FOREIGN KEY (category_id) REFERENCES categories(id) on delete cascade,
-    UNIQUE key uq_budget_user_cat_period (user_id, category_id, month, year)
+    UNIQUE key uq_budget_user_cat_period (user_id, category_id_key, month, year)
 );
 
 CREATE TABLE IF NOT EXISTS financial_snapshots (

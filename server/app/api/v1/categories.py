@@ -5,7 +5,7 @@ from app.api.deps import get_current_user, get_db  # đổi tên hàm cho khớp
 from app.schemas.category_schema import CategoryCreate, CategoryResponse, CategoryType, CategoryUpdate
 from app.services import category_service
 
-router = APIRouter(prefix="/api/v1/categories", tags=["Categories"])
+router = APIRouter(prefix="/categories", tags=["Categories"])
 
 
 @router.get("/", response_model=List[CategoryResponse])

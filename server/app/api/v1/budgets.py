@@ -10,7 +10,7 @@ from app.schemas.budget_schema import (
 )
 from app.services import budget_service
 
-router = APIRouter(prefix="/api/v1/budgets", tags=["Budgets"])
+router = APIRouter(prefix="/budgets", tags=["Budgets"])
 
 @router.get("/", response_model=List[BudgetResponse])
 def get_budgets(

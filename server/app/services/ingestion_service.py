@@ -1,10 +1,14 @@
 import io
+import logging
 from typing import Any, Dict, List, Optional, Tuple
 import pandas as pd
 from fastapi import HTTPException, UploadFile, status
 
-from app.repositories import category_repo, transaction_repo
+from app.repositories import category_repo
+from app.repositories.transaction_repo import TransactionRepository
 from app.services.categorization_service import auto_categorize_transaction
+
+logger = logging.getLogger(__name__)
 
 
 COLUMN_ALIASES = {
@@ -106,6 +110,7 @@ def import_transactions_from_file(conn, current_user: Dict[str, Any], file: Uplo
         )
 
     categories = category_repo.get_categories_for_user(conn, user_id)
+    transaction_repository = TransactionRepository(conn)
 
     imported_count = 0
     skipped_count = 0
@@ -145,24 +150,22 @@ def import_transactions_from_file(conn, current_user: Dict[str, Any], file: Uplo
 
         category_id = auto_categorize_transaction(note, tx_type, categories)
 
-        tx_data = {
-            "user_id": user_id,
-            "category_id": category_id,
-            "amount": amount,
-            "type": tx_type,
-            "transaction_date": parsed_date.strftime("%Y-%m-%d"),
-            "note": note or None,
-            "payment_method": payment_method,
-        }
-
         try:
-            # Dùng hàm tạo giao dịch có sẵn trong transaction_repo nếu khớp chữ ký;
-            # nếu transaction_repo nhận dict hoặc từng tham số thì chỉnh lại 1 dòng gọi cho khớp.
-            transaction_repo.create_transaction(conn, tx_data)
+            transaction_repository.create_transaction_record(
+                user_id=user_id,
+                category_id=category_id,
+                amount=amount,
+                transaction_type=tx_type,
+                transaction_date=parsed_date.date(),
+                note=note or None,
+                payment_method=payment_method,
+            )
             imported_count += 1
-        except Exception as exc:
+        except Exception:
+            conn.rollback()
             skipped_count += 1
-            errors.append({"row": row_num, "reason": f"Lỗi lưu DB: {exc}"})
+            logger.exception("Failed to import transaction at row %s", row_num)
+            errors.append({"row": row_num, "reason": "Không thể lưu giao dịch"})
 
     return {
         "imported_count": imported_count,

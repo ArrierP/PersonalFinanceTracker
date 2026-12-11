@@ -47,7 +47,12 @@ class AnalyticsService:
                 else:
                     start_date = today.replace(month=1, day=1)
         elif start_date is None:
-            start_date = end_date.replace(day=1)
+            if period == "day":
+                start_date = end_date
+            elif period == "month":
+                start_date = end_date.replace(day=1)
+            else:
+                start_date = end_date.replace(month=1, day=1)
         elif end_date is None:
             end_date = today
 
