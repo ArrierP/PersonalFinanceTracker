@@ -45,6 +45,26 @@ class AnalyticsDateRangeTests(TestCase):
         )
 
 
+class CategoryBreakdownTests(TestCase):
+    def test_empty_expense_breakdown_returns_lowercase_type(self):
+        repo = Mock()
+        repo.get_category_breakdown.return_value = []
+        service = AnalyticsService(repo)
+
+        result = service.get_category_breakdown(
+            user_id=7,
+            tx_type="EXPENSE",
+            start_date=date(2026, 12, 1),
+            end_date=date(2026, 12, 11),
+        )
+
+        self.assertEqual(result.type, "expense")
+        self.assertEqual(result.items, [])
+        repo.get_category_breakdown.assert_called_once_with(
+            7, "EXPENSE", date(2026, 12, 1), date(2026, 12, 11)
+        )
+
+
 class TransactionCategoryOwnershipTests(TestCase):
     def setUp(self):
         self.repo = Mock(spec=TransactionRepository)
@@ -119,3 +139,18 @@ class TransactionRepositoryTests(TestCase):
         self.assertIn("t.user_id = %s", query)
         self.assertIn("t.type = %s", query)
         self.assertEqual(params, (7, "EXPENSE", date(2026, 1, 1), date(2026, 12, 31)))
+
+    def test_transaction_list_returns_newest_rows_first(self):
+        cursor = Mock()
+        cursor.__enter__ = Mock(return_value=cursor)
+        cursor.__exit__ = Mock(return_value=False)
+        cursor.fetchall.return_value = []
+        connection = Mock()
+        connection.cursor.return_value = cursor
+
+        TransactionRepository(connection).get_transactions(7, skip=0, limit=6)
+
+        query, params = cursor.execute.call_args.args
+        self.assertIn("ORDER BY transaction_date DESC, id DESC", query)
+        self.assertTrue(query.index("ORDER BY") < query.index("LIMIT"))
+        self.assertEqual(params, (7, 6, 0))

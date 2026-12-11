@@ -104,7 +104,7 @@ class TransactionRepository:
                 query += " AND note LIKE %s"
                 params.append(f"%{keyword}%")
 
-            query += " LIMIT %s OFFSET %s"
+            query += " ORDER BY transaction_date DESC, id DESC LIMIT %s OFFSET %s"
             params.extend([limit, skip])
 
             cursor.execute(query, tuple(params))

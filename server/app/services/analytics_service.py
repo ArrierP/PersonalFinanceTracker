@@ -106,10 +106,11 @@ class AnalyticsService:
     def get_category_breakdown(
         self,
         user_id: int,
-        tx_type: Literal["expense", "income"] = "expense",
+        tx_type: Literal["EXPENSE", "INCOME"] = "EXPENSE",
         start_date: Optional[date] = None,
         end_date: Optional[date] = None,
     ) -> CategoryBreakdownResponse:
+        response_type = tx_type.lower()
         resolved_start, resolved_end = self._resolve_date_range(
             "month", start_date, end_date, is_trend=False
         )
@@ -119,7 +120,7 @@ class AnalyticsService:
 
         if not rows:
             return CategoryBreakdownResponse(
-                type=tx_type,
+                type=response_type,
                 start_date=resolved_start,
                 end_date=resolved_end,
                 total_amount=0.0,
@@ -152,7 +153,7 @@ class AnalyticsService:
         ]
 
         return CategoryBreakdownResponse(
-            type=tx_type,
+            type=response_type,
             start_date=resolved_start,
             end_date=resolved_end,
             total_amount=round(grand_total, 2),

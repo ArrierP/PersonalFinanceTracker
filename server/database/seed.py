@@ -3,13 +3,14 @@ import os
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
+from pathlib import Path 
 import pandas as pd
 import pymysql
 from passlib.context import CryptContext
 from dotenv import load_dotenv
 from app.core.security import hash_password
 from app.core.config import settings
-
+import sqlparse
 
 load_dotenv()
 DB_CONFIG = {
@@ -24,7 +25,30 @@ DB_CONFIG = {
 
 DEFAULT_PASSWORD = hash_password("123456")
 
-def seed_from_csv(csv_path: str = "personal_finance_tracker_dataset.csv"):
+BASE_DIR = Path(__file__).resolve().parent
+CSV_FILE = BASE_DIR / "personal_finance_tracker_dataset.csv"
+SQL_FILE = BASE_DIR / "schema.sql"
+
+def run_sql_file(sql_path: Path = SQL_FILE) -> None:
+    if not sql_path.exists():
+        raise FileNotFoundError(f"Không tìm thấy file SQL: {sql_path}")
+
+    raw_sql = sql_path.read_text(encoding="utf-8-sig")
+    statements = sqlparse.split(raw_sql)
+
+    conn = pymysql.connect(**DB_CONFIG)
+    try:
+        with conn.cursor() as cursor:
+            for stmt in statements:
+                cleaned = sqlparse.format(stmt, strip_comments=True).strip()
+                if not cleaned:
+                    continue
+                cursor.execute(cleaned)
+        conn.commit()
+    finally:
+        conn.close()
+
+def seed_from_csv(csv_path: str = CSV_FILE):
     print(f"Reading data from {csv_path}")
     df = pd.read_csv(csv_path)
     df['date'] = pd.to_datetime(df['date'])
@@ -158,4 +182,5 @@ def seed_from_csv(csv_path: str = "personal_finance_tracker_dataset.csv"):
 
 
 if __name__ == "__main__":
+    run_sql_file()
     seed_from_csv()
