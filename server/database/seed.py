@@ -36,7 +36,8 @@ def run_sql_file(sql_path: Path = SQL_FILE) -> None:
     raw_sql = sql_path.read_text(encoding="utf-8-sig")
     statements = sqlparse.split(raw_sql)
 
-    conn = pymysql.connect(**DB_CONFIG)
+    server_config = {k: v for k, v in DB_CONFIG.items() if k != "database"}
+    conn = pymysql.connect(**server_config)
     try:
         with conn.cursor() as cursor:
             for stmt in statements:

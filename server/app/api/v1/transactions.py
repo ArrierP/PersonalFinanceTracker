@@ -65,6 +65,7 @@ def create_transaction(
 def get_transactions(
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=20, ge=1, le=500),
+    tx_type: Optional[Literal["INCOME", "EXPENSE"]] = Query(default=None),
     start_date: Optional[date] = None,
     end_date: Optional[date] = None,
     min_amount: Optional[float] = None,
@@ -84,6 +85,7 @@ def get_transactions(
         max_amount,
         category_id,
         keyword,
+        tx_type=tx_type,
     )
 
 

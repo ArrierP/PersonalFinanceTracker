@@ -15,7 +15,7 @@ router = APIRouter(prefix="/budgets", tags=["Budgets"])
 @router.get("/", response_model=List[BudgetResponse])
 def get_budgets(
     month: Optional[int] = Query(default=None, ge=1, le=12),
-    year: Optional[int] = Query(default=None),
+    year: Optional[int] = Query(default=None, ge=2000, le=2100),
     current_user=Depends(get_current_user),
     db=Depends(get_db),
 ):
@@ -55,6 +55,7 @@ def update_budget(
         payload.amount_limit,
         payload.month,
         payload.year,
+        category_id_provided="category_id" in payload.model_fields_set,
     )
 
 @router.delete("/{budget_id}")

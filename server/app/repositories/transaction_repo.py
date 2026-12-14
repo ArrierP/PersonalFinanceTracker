@@ -79,12 +79,16 @@ class TransactionRepository:
         self, user_id: int, skip: int = 0, limit: int = 20,
         start_date: Optional[date] = None, end_date: Optional[date] = None,
         min_amount: Optional[float] = None, max_amount: Optional[float] = None,
-        category_id: Optional[int] = None, keyword: Optional[str] = None
+        category_id: Optional[int] = None, keyword: Optional[str] = None,
+        tx_type: Optional[str] = None,
     ) -> List[dict]:
         with self.conn.cursor() as cursor:
             query = "SELECT * FROM transactions WHERE user_id = %s"
             params = [user_id]
 
+            if tx_type in ("INCOME", "EXPENSE"):
+                query += " AND type = %s"
+                params.append(tx_type)
             if start_date:
                 query += " AND transaction_date >= %s"
                 params.append(start_date)

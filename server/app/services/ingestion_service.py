@@ -70,12 +70,25 @@ def _parse_amount(raw_val: Any) -> Optional[float]:
     s = str(raw_val).strip()
     if not s:
         return None
-    # Loại bỏ ký tự tiền tệ và khoảng trắng, xử lý dấu phẩy/chấm cơ bản
-    s = s.replace("vnd", "").replace("đ", "").replace(" ", "")
+    # Loại bỏ ký tự tiền tệ và khoảng trắng, xử lý dấu phẩy/chấm phân cách hàng nghìn
+    s = s.lower().replace("vnd", "").replace("vnđ", "").replace("đ", "").replace(" ", "")
     if "," in s and "." in s:
-        s = s.replace(",", "")
+        if s.rfind(",") > s.rfind("."):
+            # VD: 1.000.000,50
+            s = s.replace(".", "").replace(",", ".")
+        else:
+            # VD: 1,000,000.50
+            s = s.replace(",", "")
     elif "," in s:
-        s = s.replace(",", ".")
+        parts = s.split(",")
+        if len(parts) > 2 or (len(parts) == 2 and len(parts[1]) == 3):
+            s = s.replace(",", "")
+        else:
+            s = s.replace(",", ".")
+    elif "." in s:
+        parts = s.split(".")
+        if len(parts) > 2 or (len(parts) == 2 and len(parts[1]) == 3):
+            s = s.replace(".", "")
     try:
         return float(s)
     except ValueError:

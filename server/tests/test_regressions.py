@@ -12,7 +12,8 @@ from app.main import app
 from app.repositories.transaction_repo import TransactionRepository
 from app.schemas.transaction_schema import TransactionCreate
 from app.services.analytics_service import AnalyticsService
-from app.services.ingestion_service import import_transactions_from_file
+from app.services.budget_service import update_budget
+from app.services.ingestion_service import _parse_amount, import_transactions_from_file
 from app.services.transaction_service import TransactionService
 
 
@@ -154,3 +155,57 @@ class TransactionRepositoryTests(TestCase):
         self.assertIn("ORDER BY transaction_date DESC, id DESC", query)
         self.assertTrue(query.index("ORDER BY") < query.index("LIMIT"))
         self.assertEqual(params, (7, 6, 0))
+
+    def test_transaction_list_applies_tx_type_filter(self):
+        cursor = Mock()
+        cursor.__enter__ = Mock(return_value=cursor)
+        cursor.__exit__ = Mock(return_value=False)
+        cursor.fetchall.return_value = []
+        connection = Mock()
+        connection.cursor.return_value = cursor
+
+        TransactionRepository(connection).get_transactions(7, tx_type="EXPENSE")
+
+        query, params = cursor.execute.call_args.args
+        self.assertIn("AND type = %s", query)
+        self.assertEqual(params, (7, "EXPENSE", 20, 0))
+
+
+class IngestionAmountParsingTests(TestCase):
+    def test_parses_thousand_separators_and_currencies(self):
+        self.assertEqual(_parse_amount("100,000"), 100000.0)
+        self.assertEqual(_parse_amount("1.000.000 đ"), 1000000.0)
+        self.assertEqual(_parse_amount("1.250.000,50 VNĐ"), 1250000.5)
+        self.assertEqual(_parse_amount("1,250,000.75"), 1250000.75)
+        self.assertEqual(_parse_amount("250,5"), 250.5)
+
+
+class BudgetUpdateTests(TestCase):
+    @patch("app.services.budget_service.budget_repo.get_budget_by_id")
+    @patch("app.services.budget_service.budget_repo.exists_duplicate_budget", return_value=False)
+    @patch("app.services.budget_service.budget_repo.update_budget")
+    def test_allows_clearing_category_id_to_none(self, mock_update, _mock_dup, mock_get):
+        existing = {
+            "id": 10,
+            "user_id": 7,
+            "category_id": 3,
+            "amount_limit": 500000,
+            "month": 12,
+            "year": 2026,
+        }
+        updated = {**existing, "category_id": None}
+        mock_get.side_effect = [existing, updated]
+
+        result = update_budget(
+            conn=Mock(),
+            current_user={"id": 7},
+            budget_id=10,
+            category_id=None,
+            amount_limit=None,
+            month=None,
+            year=None,
+            category_id_provided=True,
+        )
+
+        self.assertIsNone(result["category_id"])
+        mock_update.assert_called_once_with(mock_update.call_args.args[0], 10, 7, None, 500000.0, 12, 2026)

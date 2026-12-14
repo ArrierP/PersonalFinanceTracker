@@ -89,7 +89,7 @@ Chạy file `server/database/schema.sql` trên MySQL để tạo cơ sở dữ l
 mysql -u root -p < server/database/schema.sql
 ```
 
-*(Tùy chọn)* Nếu muốn nạp dữ liệu mẫu từ `personal_finance_tracker_dataset.csv` (lưu ý cài thêm `sqlparse` nếu chưa có):
+*(Tùy chọn)* Nếu muốn nạp dữ liệu mẫu từ `personal_finance_tracker_dataset.csv`:
 
 ```bash
 cd server

@@ -28,8 +28,8 @@ class TransactionService:
             raise HTTPException(status_code=404, detail="Không tìm thấy giao dịch")
         return transaction
 
-    def get_list(self, user_id: int, skip: int, limit: int, start_date: Optional[date], end_date: Optional[date], min_amount: Optional[float], max_amount: Optional[float], category_id: Optional[int], keyword: Optional[str]):
-        return self.repo.get_transactions(user_id, skip, limit, start_date, end_date, min_amount, max_amount, category_id, keyword)
+    def get_list(self, user_id: int, skip: int, limit: int, start_date: Optional[date], end_date: Optional[date], min_amount: Optional[float], max_amount: Optional[float], category_id: Optional[int], keyword: Optional[str], tx_type: Optional[str] = None):
+        return self.repo.get_transactions(user_id, skip, limit, start_date, end_date, min_amount, max_amount, category_id, keyword, tx_type=tx_type)
 
     def delete(self, user_id: int, transaction_id: int):
         success = self.repo.delete_transaction(user_id, transaction_id)

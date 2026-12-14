@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowDownLeft,
   ArrowLeftRight,
@@ -262,12 +262,30 @@ function TrendChart({ points = [] }) {
         })
         .join(' ')
 
+    const isSinglePoint = points.length === 1
+    const singleIncomeY = isSinglePoint ? coords(points[0].total_income, 0).y : 0
+    const singleExpenseY = isSinglePoint ? coords(points[0].total_expense, 0).y : 0
+    const labels =
+      points.length === 1
+        ? [points[0]?.period_label]
+        : points.length === 2
+          ? [points[0]?.period_label, points[1]?.period_label]
+          : [
+              points[0]?.period_label,
+              points[Math.floor((points.length - 1) / 2)]?.period_label,
+              points.at(-1)?.period_label,
+            ]
+
     return {
       width,
       height,
+      bottom,
+      isSinglePoint,
+      singleIncomeY,
+      singleExpenseY,
       incomePath: makePath('total_income'),
       expensePath: makePath('total_expense'),
-      labels: [points[0]?.period_label, points[Math.floor((points.length - 1) / 2)]?.period_label, points.at(-1)?.period_label],
+      labels,
     }
   }, [points])
 
@@ -310,24 +328,47 @@ function TrendChart({ points = [] }) {
             />
           )
         })}
-        <path
-          d={chart.incomePath}
-          fill="none"
-          stroke="var(--color-ink)"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth="3"
-        />
-        <path
-          d={chart.expensePath}
-          fill="none"
-          stroke="var(--color-muted)"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth="2"
-        />
+        {chart.isSinglePoint ? (
+          <>
+            <rect
+              fill="var(--color-ink)"
+              height={Math.max(4, chart.height - chart.bottom - chart.singleIncomeY)}
+              rx="4"
+              width="32"
+              x={chart.width / 2 - 40}
+              y={chart.singleIncomeY}
+            />
+            <rect
+              fill="var(--color-muted)"
+              height={Math.max(4, chart.height - chart.bottom - chart.singleExpenseY)}
+              rx="4"
+              width="32"
+              x={chart.width / 2 + 8}
+              y={chart.singleExpenseY}
+            />
+          </>
+        ) : (
+          <>
+            <path
+              d={chart.incomePath}
+              fill="none"
+              stroke="var(--color-ink)"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="3"
+            />
+            <path
+              d={chart.expensePath}
+              fill="none"
+              stroke="var(--color-muted)"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="2"
+            />
+          </>
+        )}
       </svg>
-      <div className="flex justify-between text-[10px] text-muted">
+      <div className={`flex text-[10px] text-muted ${chart.labels.length === 1 ? 'justify-center' : 'justify-between'}`}>
         {chart.labels.map((label, index) => (
           <span key={`${label}-${index}`}>{label}</span>
         ))}
@@ -727,9 +768,7 @@ function BudgetForm({ budget, categories, onCancel, onSave }) {
             }
             value={form.category_id}
           >
-            {(!budget || budget.category_id === null) && (
-              <option value="">Tất cả chi tiêu</option>
-            )}
+            <option value="">Tất cả chi tiêu</option>
             {expenseCategories.map((category) => (
               <option key={category.id} value={category.id}>
                 {category.name}
@@ -1180,21 +1219,22 @@ function TransactionsPage({
   exporting,
 }) {
   const [keyword, setKeyword] = useState(query.keyword || '')
-  const [type, setType] = useState('ALL')
+  const [startDate, setStartDate] = useState(query.start_date || '')
+  const [endDate, setEndDate] = useState(query.end_date || '')
   const [exportFormat, setExportFormat] = useState('csv')
-  const filteredRows = rows.filter((row) => type === 'ALL' || row.type === type)
+  const type = query.tx_type || 'ALL'
+  const filteredRows = rows
   const canGoBack = query.skip > 0
   const canGoForward = rows.length === PAGE_SIZE
 
   function applyFilters(event) {
     event.preventDefault()
-    const formData = new FormData(event.currentTarget)
     setQuery((current) => ({
       ...current,
       skip: 0,
       keyword: keyword.trim() || undefined,
-      start_date: formData.get('start_date') || undefined,
-      end_date: formData.get('end_date') || undefined,
+      start_date: startDate || undefined,
+      end_date: endDate || undefined,
     }))
   }
 
@@ -1263,24 +1303,33 @@ function TransactionsPage({
             <span className="sr-only">Từ ngày</span>
             <input
               className={inputClass}
-              defaultValue={query.start_date || ''}
               name="start_date"
+              onChange={(event) => setStartDate(event.target.value)}
               type="date"
+              value={startDate}
             />
           </label>
           <label>
             <span className="sr-only">Đến ngày</span>
             <input
               className={inputClass}
-              defaultValue={query.end_date || ''}
               name="end_date"
+              onChange={(event) => setEndDate(event.target.value)}
               type="date"
+              value={endDate}
             />
           </label>
           <select
             aria-label="Lọc loại giao dịch"
             className={inputClass}
-            onChange={(event) => setType(event.target.value)}
+            onChange={(event) => {
+              const nextType = event.target.value
+              setQuery((current) => ({
+                ...current,
+                skip: 0,
+                tx_type: nextType === 'ALL' ? undefined : nextType,
+              }))
+            }}
             value={type}
           >
             <option value="ALL">Tất cả giao dịch</option>
@@ -1364,6 +1413,7 @@ function BudgetsPage({
   categories,
   loading,
   month,
+  yearOptions,
   year,
   onPeriodChange,
   onAdd,
@@ -1392,7 +1442,7 @@ function BudgetsPage({
               onChange={(event) => onPeriodChange(month, Number(event.target.value))}
               value={year}
             >
-              {[year - 1, year, year + 1].map((value) => (
+              {yearOptions.map((value) => (
                 <option key={value} value={value}>{value}</option>
               ))}
             </select>
@@ -1603,6 +1653,11 @@ function App() {
     const now = new Date()
     return { month: now.getMonth() + 1, year: now.getFullYear() }
   })
+  const [budgetYears, setBudgetYears] = useState(() => {
+    const currentYear = new Date().getFullYear()
+    return [currentYear + 1, currentYear, currentYear - 1]
+  })
+  const budgetPeriodResolvedFor = useRef(null)
   const [overview, setOverview] = useState({})
   const [transactions, setTransactions] = useState([])
   const [categories, setCategories] = useState([])
@@ -1663,10 +1718,11 @@ function App() {
       try {
         if (activePage === 'overview') {
           const range = getPeriodRange(period)
+          const trendGranularity = period === 'year' ? 'month' : 'day'
           const [summary, breakdown, trends, recent, categoryRows] = await Promise.all([
             api.analytics.summary({ period }),
             api.analytics.categoryBreakdown(range),
-            api.analytics.spendingTrends({ granularity: 'month', ...range }),
+            api.analytics.spendingTrends({ granularity: trendGranularity, ...range }),
             api.transactions.list({ skip: 0, limit: 6 }),
             api.categories.list(),
           ])
@@ -1688,10 +1744,57 @@ function App() {
           setTransactions(rows)
           setCategories(categoryRows)
         } else if (activePage === 'budgets') {
-          const [rows, categoryRows] = await Promise.all([
-            api.budgets.list(budgetPeriod),
+          const [allBudgets, categoryRows] = await Promise.all([
+            api.budgets.list(),
             api.categories.list(),
           ])
+          const currentYear = new Date().getFullYear()
+          const years = [...new Set([
+            currentYear - 1,
+            currentYear,
+            currentYear + 1,
+            ...allBudgets.map((budget) => Number(budget.year)),
+          ])].sort((left, right) => right - left)
+          setBudgetYears(years)
+
+          let selectedPeriod = budgetPeriod
+          const isFirstLoadForUser = budgetPeriodResolvedFor.current !== user.id
+          if (isFirstLoadForUser) {
+            selectedPeriod = {
+              month: new Date().getMonth() + 1,
+              year: currentYear,
+            }
+            if (!allBudgets.some(
+              (budget) =>
+                Number(budget.month) === selectedPeriod.month &&
+                Number(budget.year) === selectedPeriod.year,
+            ) && allBudgets.length) {
+              const latestBudget = allBudgets.reduce((latest, budget) => (
+                Number(budget.year) > Number(latest.year) ||
+                (Number(budget.year) === Number(latest.year) &&
+                  Number(budget.month) > Number(latest.month))
+                  ? budget
+                  : latest
+              ))
+              selectedPeriod = {
+                month: Number(latestBudget.month),
+                year: Number(latestBudget.year),
+              }
+            }
+            budgetPeriodResolvedFor.current = user.id
+            if (
+              selectedPeriod.month !== budgetPeriod.month ||
+              selectedPeriod.year !== budgetPeriod.year
+            ) {
+              setBudgetPeriod(selectedPeriod)
+            }
+          }
+
+          const rows = allBudgets.filter(
+            (budget) =>
+              Number(budget.month) === selectedPeriod.month &&
+              Number(budget.year) === selectedPeriod.year,
+          )
           const withProgress = await Promise.all(
             rows.map(async (budget) => ({
               ...budget,
@@ -1801,14 +1904,14 @@ function App() {
     setImporting(true)
     try {
       const result = await api.transactions.importFile(file)
-      const message = `Đã nhập ${result.imported_count} giao dịch; bỏ qua ${result.skipped_count}.`
-      setToast({ kind: result.skipped_count ? 'error' : 'success', message })
-      if (result.errors?.length) {
-        setToast({
-          kind: 'error',
-          message: `${message} Mở lại file để kiểm tra các dòng lỗi.`,
-        })
-      }
+      const baseMessage = `Đã nhập ${result.imported_count} giao dịch; bỏ qua ${result.skipped_count}.`
+      const hasErrors = Boolean(result.skipped_count || result.errors?.length)
+      setToast({
+        kind: hasErrors ? 'error' : 'success',
+        message: result.errors?.length
+          ? `${baseMessage} Mở lại file để kiểm tra các dòng lỗi.`
+          : baseMessage,
+      })
       setReloadKey((current) => current + 1)
     } catch (error) {
       setToast({ kind: 'error', message: error.message })
@@ -1951,6 +2054,7 @@ function App() {
               onDelete={deleteBudget}
               onEdit={(budget) => setDialog({ kind: 'budget', budget })}
               onPeriodChange={(month, year) => setBudgetPeriod({ month, year })}
+              yearOptions={budgetYears}
               year={budgetPeriod.year}
             />
           )}

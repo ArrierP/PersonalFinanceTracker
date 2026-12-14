@@ -85,11 +85,12 @@ def update_budget(
     amount_limit: Optional[float],
     month: Optional[int],
     year: Optional[int],
+    category_id_provided: bool = False,
 ) -> Dict[str, Any]:
     user_id = current_user["id"]
     existing = _get_owned_budget(conn, user_id, budget_id)
 
-    new_category_id = category_id if category_id is not None else existing["category_id"]
+    new_category_id = category_id if category_id_provided else existing["category_id"]
     new_amount_limit = amount_limit if amount_limit is not None else float(existing["amount_limit"])
     new_month = month if month is not None else existing["month"]
     new_year = year if year is not None else existing["year"]
